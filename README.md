@@ -4,7 +4,7 @@
 
 - 自定义环境（不依赖 gym）
 - 离散动作空间：上 / 下 / 左 / 右
-- 状态特征：危险方向、当前方向、食物相对位置
+- 状态特征：全局棋盘编码（蛇头 / 蛇身 / 食物）
 - 经验回放（Replay Buffer）
 - epsilon-greedy 策略
 - 目标网络（Target Network）
@@ -24,7 +24,7 @@
 ## 环境与依赖
 
 - Python 3.9+
-- CPU 即可运行
+- CPU 即可运行，Apple Silicon 可使用 `mps`
 - 依赖：
   - torch
   - numpy
@@ -40,7 +40,7 @@ python3 -m pip install -r requirements.txt
 ### 1) 训练
 
 ```bash
-python3 snake_dqn.py train --episodes 600 --grid-size 10 --save-path dqn_snake.pt --device cpu
+python3 snake_dqn.py train --episodes 5000 --grid-size 10 --save-path dqn_snake_global.pt --device mps --buffer-size 50000 --min-buffer-size 1500 --train-freq 4 --epsilon-decay-steps 25000
 ```
 
 训练日志会周期性输出：
@@ -53,7 +53,7 @@ python3 snake_dqn.py train --episodes 600 --grid-size 10 --save-path dqn_snake.p
 ### 2) 可视化评估
 
 ```bash
-python3 snake_dqn.py play --model-path dqn_snake.pt --episodes 3 --grid-size 10 --sleep 0.08
+python3 snake_dqn.py play --model-path dqn_snake_global.pt --episodes 3 --grid-size 10 --sleep 0.08
 ```
 
 说明：
@@ -63,10 +63,10 @@ python3 snake_dqn.py play --model-path dqn_snake.pt --episodes 3 --grid-size 10 
 
 ## 状态 / 动作 / 奖励设计
 
-- 状态（12 维）：
-  - 4 维：四个方向是否危险（撞墙/撞自己）
-  - 4 维：当前移动方向 one-hot
-  - 4 维：食物相对蛇头方向（上/下/左/右）
+- 状态（`3 x grid_size x grid_size`，直接输入 CNN）：
+  - 通道 1：蛇头位置
+  - 通道 2：蛇身位置（不含蛇头）
+  - 通道 3：食物位置
 - 动作（4 离散）：`UP` / `DOWN` / `LEFT` / `RIGHT`
 - 奖励：
   - 吃到食物：`+1`
@@ -84,12 +84,12 @@ python3 snake_dqn.py play --model-path dqn_snake.pt --episodes 3 --grid-size 10 
 
 ## 多久能看到效果
 
-在普通 CPU 上，一般训练几百回合就能观察到明显提升：
+使用全局棋盘编码后，状态维度更高，通常需要更长训练才能看到稳定提升：
 
 - 初期：经常快速死亡
-- 中后期：会主动接近食物，平均分稳定上升
+- 中后期：会主动接近食物，平均分逐步上升
 
-建议先跑 `--episodes 600`，若收敛不明显可提高到 `1000+`。
+建议先跑 `--episodes 5000`，若收敛不明显可提高到 `8000+`。
 
 ## 如何判断模型学会了
 
